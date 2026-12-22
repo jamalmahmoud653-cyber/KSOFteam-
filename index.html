@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KSOF 2026</title>
+  <style>
+    :root {
+      --bg: #0a0a0c;
+      --card: #141418;
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.25);
+      --text: #f5f3eb;
+      --muted: #a6a192;
+      --pitch: #12261c;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #1b170c, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--gold-soft); background: rgba(10,10,12,0.92);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { font-size: 20px; font-weight: bold; color: var(--gold); letter-spacing: 1px; }
+    nav, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select {
+      background: var(--card); color: var(--text); border: 1px solid var(--gold-soft);
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    }
+    button.active, button.primary { background: var(--gold); color: #0a0a0c; font-weight: bold; border-color: var(--gold); }
+    main { max-width: 1100px; margin: 18px auto; padding: 0 14px 40px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .swap-bar {
+      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      background: #1d180a; border: 1px solid var(--gold); padding: 10px 14px; border-radius: 10px; margin-bottom: 12px;
+    }
+    .swap-bar.show { display: flex; }
+    .pitch {
+      position: relative; width: 100%; height: 540px; border-radius: 14px;
+      border: 2px solid var(--gold-soft);
+      background:
+        linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px),
+        radial-gradient(circle at center, rgba(212,175,55,0.14), transparent 65%),
+        var(--pitch);
+      overflow: hidden;
+    }
+    .slot {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 106px; text-align: center; background: rgba(12,12,15,0.9);
+      border: 1px solid var(--gold-soft); border-radius: 10px; padding: 6px; cursor: pointer;
+    }
+    .slot.selected { border-color: var(--gold); box-shadow: 0 0 14px var(--gold); }
+    .slot .num { color: var(--gold); font-weight: bold; font-size: 12px; }
+    .slot .name { font-size: 12px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slot .pos { font-size: 10px; color: var(--muted); }
+    .coach-card {
+      margin: 14px 0; padding: 12px 16px; border-radius: 12px;
+      background: linear-gradient(90deg, #1a1507, #131317); border: 1px solid var(--gold);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .player-card {
+      background: var(--card); border: 1px solid var(--gold-soft); border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .player-card.selected { border-color: var(--gold); box-shadow: 0 0 10px var(--gold-soft); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    }
+    .modal-bg.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--gold);
+      border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: var(--gold); color: #0a0a0c; font-weight: bold; padding: 8px 16px;
+      border-radius: 999px; z-index: 60; display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">KSOF 2026</div>
+    <nav>
+      <button class="tab active" data-tab="squad">التشكيلة</button>
+      <button class="tab" data-tab="players">اللاعبون</button>
+      <button class="tab hidden" id="adminTabBtn" data-tab="admin">لوحة الإدارة</button>
+    </nav>
+    <div class="actions">
+      <span id="adminBadge" class="muted hidden">وضع الأدمن نشط</span>
+      <button id="openLoginBtn" class="primary">دخول الأدمن</button>
+      <button id="logoutBtn" class="hidden">خروج</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-squad">
+      <div class="toolbar">
+        <div class="actions">
+          <button class="fmt active" data-fmt="4-3-3">4-3-3</button>
+          <button class="fmt" data-fmt="3-5-2">3-5-2</button>
+          <button class="fmt" data-fmt="4-1-2-1-2">4-1-2-1-2</button>
+        </div>
+        <button id="toggleSwapBtn" class="hidden">تبديل اللاعبين</button>
+      </div>
+
+      <div id="swapBar" class="swap-bar">
+        <span id="swapStatus">اختر اللاعب الأول ثم الثاني لتبديل مكانهما (الاسم، الرقم، والـ PSN ID).</span>
+        <div class="actions">
+          <button id="saveSwapBtn" class="primary">حفظ التبديلات</button>
+          <button id="cancelSwapBtn">إنهاء</button>
+        </div>
+      </div>
+
+      <div id="pitch" class="pitch"></div>
+
+      <div class="coach-card">
+        <div>
+          <div class="muted">المدير الفني</div>
+          <strong style="color:var(--gold); font-size:17px;">ABOJAMAL</strong>
+        </div>
+        <span class="muted">حساب الإدارة مفعّل</span>
+      </div>
+
+      <h3 style="color:var(--gold); margin:14px 0 8px;">دكة البدلاء (14)</h3>
+      <div id="bench" class="grid"></div>
+    </section>
+
+    <section id="tab-players" class="hidden">
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="ابحث بالاسم، المركز، الرقم، أو PSN ID..." style="flex:1; min-width:220px;" />
+        <span class="muted" id="rosterCount">25 لاعب</span>
+      </div>
+      <div id="playersGrid" class="grid"></div>
+    </section>
+
+    <section id="tab-admin" class="hidden">
+      <div class="player-card">
+        <h3 style="color:var(--gold); margin:0;">إدارة التشكيلة</h3>
+        <p class="muted" style="margin:0;">استخدم زر «تبديل اللاعبين» في تبويب التشكيلة لتبديل أي لاعب أساسي مع لاعب آخر أو مع الدكة.</p>
+        <div class="actions">
+          <button id="resetDefaultBtn">استعادة القائمة الافتراضية (25)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="loginModal" class="modal-bg">
+    <div class="modal">
+      <h3 style="margin:0; color:var(--gold);">تسجيل دخول الأدمن</h3>
+      <input id="adminEmailInput" type="email" placeholder="بريد الدخول" autocomplete="off" />
+      <input id="adminPassInput" type="password" placeholder="كلمة المرور" autocomplete="current-password" />
+      <div class="actions" style="justify-content:flex-end;">
+        <button id="closeLoginBtn">إلغاء</button>
+        <button id="submitLoginBtn" class="primary">دخول</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDa986ptNQzqumuz0IA_QG3uv36VzQLJ8Y",
+      authDomain: "ksof-aa776.firebaseapp.com",
+      projectId: "ksof-aa776"
+    };
+
+    let auth = null, db = null;
+    try {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    } catch (_) {}
+
+    const FORMATIONS = {
+      "4-3-3": [
+        { pos: "GK", x: 50, y: 90 }, { pos: "LB", x: 16, y: 72 }, { pos: "CB", x: 38, y: 76 },
+        { pos: "CB", x: 62, y: 76 }, { pos: "RB", x: 84, y: 72 }, { pos: "CM", x: 30, y: 52 },
+        { pos: "CDM", x: 50, y: 58 }, { pos: "CM", x: 70, y: 52 }, { pos: "LW", x: 18, y: 26 },
+        { pos: "ST", x: 50, y: 18 }, { pos: "RW", x: 82, y: 26 }
+      ],
+      "3-5-2": [
+        { pos: "GK", x: 50, y: 90 }, { pos: "CB", x: 26, y: 75 }, { pos: "CB", x: 50, y: 77 },
+        { pos: "CB", x: 74, y: 75 }, { pos: "LM", x: 14, y: 48 }, { pos: "CM", x: 34, y: 54 },
+        { pos: "CAM", x: 50, y: 38 }, { pos: "CM", x: 66, y: 54 }, { pos: "RM", x: 86, y: 48 },
+        { pos: "ST", x: 38, y: 20 }, { pos: "ST", x: 62, y: 20 }
+      ],
+      "4-1-2-1-2": [
+        { pos: "GK", x: 50, y: 90 }, { pos: "LB", x: 16, y: 72 }, { pos: "CB", x: 38, y: 76 },
+        { pos: "CB", x: 62, y: 76 }, { pos: "RB", x: 84, y: 72 }, { pos: "CDM", x: 50, y: 60 },
+        { pos: "CM", x: 28, y: 45 }, { pos: "CM", x: 72, y: 45 }, { pos: "CAM", x: 50, y: 33 },
+        { pos: "ST", x: 37, y: 18 }, { pos: "ST", x: 63, y: 18 }
+      ]
+    };
+
+    const DEFAULT_PLAYERS = Array.from({ length: 25 }, (_, i) => {
+      const num = i + 1;
+      const baseNames = [
+        "GK_One", "RB_Pro", "CB_Wall", "CB_Rock", "LB_Fast", "CDM_Anchor", "CM_Engine",
+        "CM_Maestro", "RW_Flash", "ST_TrustREV", "LW_alamri7757", "Sub_GK", "Sub_DEF1",
+        "Sub_DEF2", "Sub_DEF3", "Sub_MID1", "Sub_MID2", "Sub_MID3", "Sub_MID4", "Sub_ATT1",
+        "Sub_ATT2", "Sub_ATT3", "Sub_ATT4", "Sub_ATT5", "Sub_ATT6"
+      ];
+      const posList = ["GK","RB","CB","CB","LB","CDM","CM","CM","RW","ST","LW","GK","CB","LB","RB","CDM","CM","CAM","RM","LW","RW","ST","CF","LM","ST"];
+      return {
+        id: "p" + num,
+        name: baseNames[i],
+        number: num,
+        pos: posList[i],
+        altPos: i < 11 ? "SUB" : "FLEX",
+        psn: `KSOF_${baseNames[i]}_${num}`,
+        status: i < 11 ? "starter" : "bench",
+        slotIndex: i < 11 ? i : null
+      };
+    });
+
+    const STORAGE_KEY = "ksof_2026_state_v1";
+    let state = loadLocalState();
+    let isAdmin = false;
+    let swapMode = false;
+    let selectedId = null;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            formation: FORMATIONS[parsed.formation] ? parsed.formation : "4-3-3",
+            players: normalizeSlots(parsed.players || DEFAULT_PLAYERS)
+          };
+        }
+      } catch (_) {}
+      return { formation: "4-3-3", players: normalizeSlots(DEFAULT_PLAYERS) };
+    }
+
+    function normalizeSlots(list) {
+      const base = Array.isArray(list) && list.length === 25
+        ? list.map((p, idx) => ({ ...DEFAULT_PLAYERS[idx], ...p }))
+        : DEFAULT_PLAYERS.map(p => ({ ...p }));
+
+      const used = new Set();
+      const starters = [];
+      for (const p of base) {
+        if (p.status === "starter" && Number.isInteger(p.slotIndex) && p.slotIndex >= 0 && p.slotIndex <= 10 && !used.has(p.slotIndex)) {
+          used.add(p.slotIndex);
+          starters.push(p);
+        }
+      }
+      for (const p of base) {
+        if (starters.length >= 11) break;
+        if (!starters.includes(p)) {
+          let freeSlot = 0;
+          while (used.has(freeSlot) && freeSlot < 11) freeSlot++;
+          if (freeSlot < 11) {
+            used.add(freeSlot);
+            p.status = "starter";
+            p.slotIndex = freeSlot;
+            starters.push(p);
+          }
+        }
+      }
+      for (const p of base) {
+        if (!starters.includes(p)) {
+          p.status = "bench";
+          p.slotIndex = null;
+        }
+      }
+      return base;
+    }
+
+    function saveLocalState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      showToast("تم نسخ PSN ID");
+    }
+
+    function renderAll() {
+      state.players = normalizeSlots(state.players);
+      document.querySelectorAll(".fmt").forEach(b => b.classList.toggle("active", b.dataset.fmt === state.formation));
+
+      const coords = FORMATIONS[state.formation] || FORMATIONS["4-3-3"];
+      const pitch = document.getElementById("pitch");
+      pitch.innerHTML = "";
+
+      const starters = state.players.filter(p => p.status === "starter").sort((a, b) => a.slotIndex - b.slotIndex);
+      starters.forEach(p => {
+        const spot = coords[p.slotIndex] || coords[0];
+        const div = document.createElement("div");
+        div.className = "slot" + (selectedId === p.id ? " selected" : "");
+        div.style.left = spot.x + "%";
+        div.style.top = spot.y + "%";
+        div.innerHTML = `<div class="num">#${p.number}</div><div class="name">${p.name}</div><div class="pos">${spot.pos}</div>`;
+        div.onclick = () => onPlayerClick(p.id);
+        pitch.appendChild(div);
+      });
+
+      const bench = document.getElementById("bench");
+      bench.innerHTML = "";
+      state.players.filter(p => p.status === "bench").forEach(p => {
+        const card = document.createElement("div");
+        card.className = "player-card" + (selectedId === p.id ? " selected" : "");
+        card.innerHTML = `
+          <div class="row"><strong>#${p.number} ${p.name}</strong><span class="muted">${p.pos}</span></div>
+          <div class="row"><span class="muted">${p.psn}</span><button type="button">نسخ</button></div>
+        `;
+        card.querySelector("button").onclick = (e) => { e.stopPropagation(); copyText(p.psn); };
+        card.onclick = () => onPlayerClick(p.id);
+        bench.appendChild(card);
+      });
+
+      renderPlayersTab();
+      updateAdminUI();
+    }
+
+    function renderPlayersTab() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const grid = document.getElementById("playersGrid");
+      const list = state.players.filter(p =>
+        !q || [p.name, p.pos, p.altPos, p.psn, String(p.number)].some(v => String(v).toLowerCase().includes(q))
+      );
+      document.getElementById("rosterCount").textContent = `${list.length} / 25 لاعب`;
+      grid.innerHTML = "";
+      list.forEach(p => {
+        const card = document.createElement("div");
+        card.className = "player-card";
+        card.innerHTML = `
+          <div class="row"><strong>#${p.number} ${p.name}</strong><span class="muted">${p.pos} / ${p.altPos}</span></div>
+          <div class="row"><span class="muted">${p.status === "starter" ? "أساسي" : "احتياط"}</span><button type="button">${p.psn}</button></div>
+        `;
+        card.querySelector("button").onclick = () => copyText(p.psn);
+        grid.appendChild(card);
+      });
+    }
+
+    function onPlayerClick(id) {
+      if (!swapMode || !isAdmin) return;
+      if (!selectedId) {
+        selectedId = id;
+        document.getElementById("swapStatus").textContent = "اختر اللاعب الثاني لإتمام التبديل...";
+        renderAll();
+        return;
+      }
+      if (selectedId === id) {
+        selectedId = null;
+        renderAll();
+        return;
+      }
+      const a = state.players.find(p => p.id === selectedId);
+      const b = state.players.find(p => p.id === id);
+      if (a && b) {
+        const tmpStatus = a.status, tmpSlot = a.slotIndex;
+        a.status = b.status; a.slotIndex = b.slotIndex;
+        b.status = tmpStatus; b.slotIndex = tmpSlot;
+        saveLocalState();
+        showToast(`تم تبديل ${a.name} مع ${b.name}`);
+      }
+      selectedId = null;
+      document.getElementById("swapStatus").textContent = "اختر اللاعب الأول ثم الثاني لتبديل مكانهما.";
+      renderAll();
+    }
+
+    function updateAdminUI() {
+      document.getElementById("adminBadge").classList.toggle("hidden", !isAdmin);
+      document.getElementById("openLoginBtn").classList.toggle("hidden", isAdmin);
+      document.getElementById("logoutBtn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("adminTabBtn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("toggleSwapBtn").classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) {
+        swapMode = false;
+        selectedId = null;
+        document.getElementById("swapBar").classList.remove("show");
+        if (document.getElementById("tab-admin").classList.contains("hidden") === false) {
+          switchTab("squad");
+        }
+      }
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      ["squad", "players", "admin"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+    }
+
+    document.querySelectorAll(".tab").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+    document.querySelectorAll(".fmt").forEach(b => b.onclick = () => {
+      state.formation = b.dataset.fmt;
+      saveLocalState();
+      renderAll();
+    });
+
+    document.getElementById("toggleSwapBtn").onclick = () => {
+      swapMode = !swapMode;
+      selectedId = null;
+      document.getElementById("swapBar").classList.toggle("show", swapMode);
+      renderAll();
+    };
+    document.getElementById("cancelSwapBtn").onclick = () => {
+      swapMode = false;
+      selectedId = null;
+      document.getElementById("swapBar").classList.remove("show");
+      renderAll();
+    };
+    document.getElementById("saveSwapBtn").onclick = async () => {
+      saveLocalState();
+      if (db && isAdmin) {
+        try {
+          await setDoc(doc(db, "clubs", "ksof2026"), state);
+          showToast("تم حفظ التشكيلة في السحابة");
+          return;
+        } catch (_) {}
+      }
+      showToast("تم حفظ التشكيلة محلياً");
+    };
+
+    document.getElementById("resetDefaultBtn").onclick = () => {
+      state = { formation: "4-3-3", players: normalizeSlots(DEFAULT_PLAYERS) };
+      saveLocalState();
+      renderAll();
+      showToast("تمت الاستعادة");
+    };
+
+    document.getElementById("searchInput").oninput = renderPlayersTab;
+
+    const loginModal = document.getElementById("loginModal");
+    document.getElementById("openLoginBtn").onclick = () => {
+      document.getElementById("adminEmailInput").value = "";
+      document.getElementById("adminPassInput").value = "";
+      loginModal.classList.add("show");
+    };
+    document.getElementById("closeLoginBtn").onclick = () => loginModal.classList.remove("show");
+
+    document.getElementById("submitLoginBtn").onclick = async () => {
+      const email = document.getElementById("adminEmailInput").value.trim();
+      const pass = document.getElementById("adminPassInput").value;
+      if (!email || !pass) return showToast("أدخل البيانات");
+      if (auth) {
+        try {
+          await signInWithEmailAndPassword(auth, email, pass);
+          loginModal.classList.remove("show");
+          showToast("تم دخول الأدمن");
+          return;
+        } catch (_) {
+          showToast("تعذر التحقق من Firebase");
+          return;
+        }
+      }
+      isAdmin = true;
+      loginModal.classList.remove("show");
+      renderAll();
+    };
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      if (auth) { try { await signOut(auth); } catch (_) {} }
+      isAdmin = false;
+      renderAll();
+    };
+
+    if (auth) {
+      onAuthStateChanged(auth, (user) => {
+        isAdmin = Boolean(user);
+        renderAll();
+      });
+    }
+
+    if (db) {
+      getDoc(doc(db, "clubs", "ksof2026")).then(snap => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (FORMATIONS[da
